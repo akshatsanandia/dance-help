@@ -62,6 +62,25 @@ export default function StudentsPage() {
     load();
   }
 
+  async function addBatch(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const form = e.currentTarget;
+    const data = new FormData(form);
+    setError("");
+    const res = await fetch("/api/batches", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name: data.get("name"),
+        days: data.getAll("days"),
+        time: data.get("time"),
+      }),
+    });
+    if (!res.ok) return setError((await res.json()).error);
+    form.reset();
+    load();
+  }
+
   async function markAttended(studentId: string) {
     setError("");
     const res = await fetch("/api/attendance", {
@@ -79,6 +98,27 @@ export default function StudentsPage() {
     <main className="mx-auto w-full max-w-3xl p-4">
       <h1 className="mb-6 text-3xl font-semibold">Students</h1>
 
+      <h2 className="mb-3 text-xl font-semibold">New batch</h2>
+      <form onSubmit={addBatch} className="mb-8 flex flex-col gap-3">
+        <input name="name" placeholder="Batch name" required className={input} />
+        <div className="flex flex-wrap gap-2">
+          {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => (
+            <label
+              key={d}
+              className="flex min-h-11 items-center gap-2 rounded-lg border border-zinc-400 px-3"
+            >
+              <input type="checkbox" name="days" value={d} />
+              {d}
+            </label>
+          ))}
+        </div>
+        <input name="time" type="time" required className={input} />
+        <button className="rounded-lg bg-foreground px-4 py-4 text-lg font-semibold text-background">
+          Add batch
+        </button>
+      </form>
+
+      <h2 className="mb-3 text-xl font-semibold">New student</h2>
       <form onSubmit={addStudent} className="mb-8 flex flex-col gap-3">
         <input name="name" placeholder="Name" required className={input} />
         <input name="phone" placeholder="Phone" required className={input} />
