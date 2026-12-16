@@ -1,10 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { isFeeDue } from "@/lib/fees";
 
 type Student = {
-  id: number;
+  id: string;
   name: string;
   phone: string;
   batch: string;
@@ -12,36 +12,65 @@ type Student = {
   classesAttended: number;
 };
 
-export default function StudentsPage() {
-  // In-memory only: this array lives in the browser tab's JavaScript memory.
-  const [students, setStudents] = useState<Student[]>([]);
-  const [nextId, setNextId] = useState(1);
+type Batch = { id: string; name: string };
 
-  function addStudent(e: React.FormEvent<HTMLFormElement>) {
+export default function StudentsPage() {
+  // Data lives in Supabase; this page only talks to our own /api routes.
+  const [students, setStudents] = useState<Student[]>([]);
+  const [batches, setBatches] = useState<Batch[]>([]);
+  const [error, setError] = useState("");
+
+  async function fetchAll() {
+    const [s, b] = await Promise.all([fetch("/api/students"), fetch("/api/batches")]);
+    const sj = await s.json();
+    const bj = await b.json();
+    return { students: s.ok ? sj : null, batches: b.ok ? bj : null, error: s.ok ? (b.ok ? "" : bj.error) : sj.error };
+  }
+
+  function apply(r: Awaited<ReturnType<typeof fetchAll>>) {
+    if (r.error) return setError(r.error);
+    setStudents(r.students);
+    setBatches(r.batches);
+  }
+
+  async function load() {
+    apply(await fetchAll());
+  }
+
+  useEffect(() => {
+    fetchAll().then(apply);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  async function addStudent(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const form = e.currentTarget;
     const data = new FormData(form);
-    setStudents([
-      ...students,
-      {
-        id: nextId,
-        name: String(data.get("name")).trim(),
-        phone: String(data.get("phone")).trim(),
-        batch: String(data.get("batch")).trim(),
+    setError("");
+    const res = await fetch("/api/students", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name: data.get("name"),
+        phone: data.get("phone"),
+        batchId: data.get("batchId"),
         classesPerCycle: Number(data.get("classesPerCycle")),
-        classesAttended: 0,
-      },
-    ]);
-    setNextId(nextId + 1);
+      }),
+    });
+    if (!res.ok) return setError((await res.json()).error);
     form.reset();
+    load();
   }
 
-  function markAttended(id: number) {
-    setStudents(
-      students.map((s) =>
-        s.id === id ? { ...s, classesAttended: s.classesAttended + 1 } : s,
-      ),
-    );
+  async function markAttended(studentId: string) {
+    setError("");
+    const res = await fetch("/api/attendance", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ studentId }),
+    });
+    if (!res.ok) return setError((await res.json()).error);
+    load();
   }
 
   const input = "w-full rounded-lg border border-zinc-400 bg-transparent px-4 py-3 text-base";
@@ -53,7 +82,14 @@ export default function StudentsPage() {
       <form onSubmit={addStudent} className="mb-8 flex flex-col gap-3">
         <input name="name" placeholder="Name" required className={input} />
         <input name="phone" placeholder="Phone" required className={input} />
-        <input name="batch" placeholder="Batch" required className={input} />
+        <select name="batchId" className={input} defaultValue="">
+          <option value="">No batch</option>
+          {batches.map((b) => (
+            <option key={b.id} value={b.id}>
+              {b.name}
+            </option>
+          ))}
+        </select>
         <input
           name="classesPerCycle"
           type="number"
@@ -66,6 +102,8 @@ export default function StudentsPage() {
           Add student
         </button>
       </form>
+
+      {error && <p className="mb-4 rounded-lg bg-red-100 p-3 text-red-800">{error}</p>}
 
       {students.length === 0 ? (
         <p className="text-zinc-500">No students yet.</p>

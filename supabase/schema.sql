@@ -35,3 +35,10 @@ create index attendance_student_id_idx on attendance (student_id);
 alter table batches    enable row level security;
 alter table students   enable row level security;
 alter table attendance enable row level security;
+
+-- TEMPORARY, for development only: let the app's API key read and write these
+-- tables. The app has no login yet, so anyone who can reach the /api routes
+-- can change data. Replace with real policies once teachers can sign in.
+create policy "dev: open access" on batches    for all to anon using (true) with check (true);
+create policy "dev: open access" on students   for all to anon using (true) with check (true);
+create policy "dev: open access" on attendance for all to anon using (true) with check (true);
