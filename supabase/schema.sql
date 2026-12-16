@@ -42,3 +42,9 @@ alter table attendance enable row level security;
 create policy "dev: open access" on batches    for all to anon using (true) with check (true);
 create policy "dev: open access" on students   for all to anon using (true) with check (true);
 create policy "dev: open access" on attendance for all to anon using (true) with check (true);
+
+-- Let the API's "anon" role use these tables at all. Without these grants,
+-- Supabase answers "permission denied for table ..." before policies are checked.
+-- (The policies above then decide which rows are allowed.)
+grant usage on schema public to anon;
+grant select, insert, update, delete on batches, students, attendance to anon;
