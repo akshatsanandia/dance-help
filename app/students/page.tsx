@@ -44,13 +44,13 @@ export default function StudentsPage() {
     );
   }
 
-  const input = "rounded border border-zinc-400 px-2 py-1 bg-transparent";
+  const input = "w-full rounded-lg border border-zinc-400 bg-transparent px-4 py-3 text-base";
 
   return (
-    <main className="mx-auto max-w-3xl p-8">
+    <main className="mx-auto w-full max-w-3xl p-4">
       <h1 className="mb-6 text-3xl font-semibold">Students</h1>
 
-      <form onSubmit={addStudent} className="mb-8 grid gap-3 sm:grid-cols-2">
+      <form onSubmit={addStudent} className="mb-8 flex flex-col gap-3">
         <input name="name" placeholder="Name" required className={input} />
         <input name="phone" placeholder="Phone" required className={input} />
         <input name="batch" placeholder="Batch" required className={input} />
@@ -62,7 +62,7 @@ export default function StudentsPage() {
           required
           className={input}
         />
-        <button className="rounded bg-foreground px-3 py-1 text-background sm:col-span-2">
+        <button className="rounded-lg bg-foreground px-4 py-4 text-lg font-semibold text-background">
           Add student
         </button>
       </form>
@@ -70,7 +70,8 @@ export default function StudentsPage() {
       {students.length === 0 ? (
         <p className="text-zinc-500">No students yet.</p>
       ) : (
-        <table className="w-full text-left">
+        <div className="overflow-x-auto">
+        <table className="w-full min-w-[32rem] text-left">
           <thead>
             <tr>
               <th>Name</th>
@@ -94,7 +95,7 @@ export default function StudentsPage() {
                   {isFeeDue(s.classesAttended, s.classesPerCycle) ? "Fee due" : "OK"}
                 </td>
                 <td>
-                  <button onClick={() => markAttended(s.id)} className="underline">
+                  <button onClick={() => markAttended(s.id)} className="min-h-11 whitespace-nowrap px-2 underline">
                     +1 class
                   </button>
                 </td>
@@ -102,6 +103,7 @@ export default function StudentsPage() {
             ))}
           </tbody>
         </table>
+        </div>
       )}
     </main>
   );
