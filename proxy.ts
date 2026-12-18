@@ -5,6 +5,17 @@ import { NextResponse, type NextRequest } from "next/server";
 // visitors to /login. This is a convenience: the API routes check the login
 // again themselves, and the database enforces it a third time.
 export async function proxy(request: NextRequest) {
+  const { pathname, searchParams } = request.nextUrl;
+
+  // Supabase's standard sign-in email sends people to the home page with a
+  // one-time code (or an error). Pass them on to where that is handled.
+  if (pathname === "/" && searchParams.has("code")) {
+    return NextResponse.redirect(new URL(`/auth/callback${request.nextUrl.search}`, request.url));
+  }
+  if (pathname === "/" && (searchParams.has("error") || searchParams.has("error_code"))) {
+    return NextResponse.redirect(new URL("/login?error=link", request.url));
+  }
+
   let response = NextResponse.next({ request });
 
   const url = process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -27,7 +38,7 @@ export async function proxy(request: NextRequest) {
   const { data } = await supabase.auth.getUser();
   const path = request.nextUrl.pathname;
   const isLogin = path === "/login";
-  const isPublic = isLogin || path === "/auth/confirm";
+  const isPublic = isLogin || path === "/auth/confirm" || path === "/auth/callback";
 
   if (!data.user && !isPublic) {
     return NextResponse.redirect(new URL("/login", request.url));

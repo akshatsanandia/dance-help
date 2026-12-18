@@ -1,10 +1,15 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { post } from "@/lib/api";
 
-export default function LoginPage() {
-  const [error, setError] = useState("");
+const LINK_PROBLEM =
+  "That sign-in link didn't work. It may have expired, been used already, or been opened in a different browser than the one you asked from. Ask for a new link here, or sign in with your password.";
+
+function LoginForm() {
+  const params = useSearchParams();
+  const [error, setError] = useState(params.get("error") === "link" ? LINK_PROBLEM : "");
   const [busy, setBusy] = useState(false);
   const [email, setEmail] = useState("");
   const [sent, setSent] = useState(false);
@@ -83,5 +88,13 @@ export default function LoginPage() {
         Only invited teachers can sign in. Student names and phone numbers are visible to signed-in teachers only.
       </p>
     </main>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense fallback={null}>
+      <LoginForm />
+    </Suspense>
   );
 }
