@@ -39,6 +39,12 @@ export default function AttendancePage() {
     });
   }
 
+  function markAll() {
+    if (!roll) return;
+    setSaved(false);
+    setPresent(new Set(roll.students.map((s) => s.id)));
+  }
+
   async function save() {
     setBusy(true);
     setError("");
@@ -74,7 +80,10 @@ export default function AttendancePage() {
         </div>
       ) : (
         <>
-          <p className="font-semibold">{present.size} of {roll.students.length} present</p>
+          <div className="flex items-center justify-between gap-3">
+            <p className="font-semibold">{present.size} of {roll.students.length} present</p>
+            <button type="button" onClick={markAll} className="btn btn-small">Everyone present</button>
+          </div>
           <ul className="flex flex-col gap-2">
             {roll.students.map((s) => {
               const on = present.has(s.id);

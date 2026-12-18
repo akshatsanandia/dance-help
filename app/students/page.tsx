@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { api, post } from "@/lib/api";
+import Reminder from "@/components/Reminder";
 import type { Student } from "@/lib/types";
 
 export default function StudentsPage() {
@@ -27,7 +28,7 @@ export default function StudentsPage() {
 
   const shown = (students ?? []).filter(
     (s) =>
-      (!onlyDue || s.feeDue) &&
+      (!onlyDue || s.status !== "ok") &&
       (s.name.toLowerCase().includes(query.toLowerCase()) || s.phone.includes(query)),
   );
 
@@ -59,7 +60,7 @@ export default function StudentsPage() {
               <button aria-pressed={!onlyDue} onClick={() => setOnlyDue(false)}
                 className={`btn btn-small flex-1 ${!onlyDue ? "btn-primary" : ""}`}>All</button>
               <button aria-pressed={onlyDue} onClick={() => setOnlyDue(true)}
-                className={`btn btn-small flex-1 ${onlyDue ? "btn-primary" : ""}`}>Fee due</button>
+                className={`btn btn-small flex-1 ${onlyDue ? "btn-primary" : ""}`}>Fee due / soon</button>
             </div>
           </div>
 
@@ -73,14 +74,14 @@ export default function StudentsPage() {
                   <li key={s.id} className="card flex flex-col gap-3">
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
-                        <p className="truncate text-lg font-bold">{s.name}</p>
+                        <Link href={`/students/${s.id}`} className="block truncate text-lg font-bold underline-offset-4 hover:underline">{s.name}</Link>
                         <p className="hint">
                           <a href={`tel:${s.phone}`} className="underline">{s.phone}</a>
                           {s.batchName && ` · ${s.batchName}`}
                         </p>
                       </div>
-                      <span className={`chip shrink-0 ${s.feeDue ? "chip-warn" : "chip-ok"}`}>
-                        {s.feeDue ? "Fee due" : "Paid up"}
+                      <span className={`chip shrink-0 ${s.status === "due" ? "chip-warn" : s.status === "soon" ? "chip-soon" : "chip-ok"}`}>
+                        {s.status === "due" ? "Fee due" : s.status === "soon" ? "Due soon" : "On track"}
                       </span>
                     </div>
                     <div>
@@ -88,17 +89,29 @@ export default function StudentsPage() {
                         <span>{s.classesAttended} of {s.classesPerCycle} classes</span>
                       </div>
                       <div className="h-2 overflow-hidden rounded-full bg-[var(--line)]" role="presentation">
-                        <div className="h-full rounded-full" style={{ width: `${pct}%`, background: s.feeDue ? "var(--warn)" : "var(--accent)" }} />
+                        <div className="h-full rounded-full" style={{ width: `${pct}%`, background: s.status === "due" ? "var(--warn)" : "var(--accent)" }} />
                       </div>
                     </div>
-                    {s.feeDue && (
-                      <button onClick={() => markPaid(s.id)} className="btn btn-primary">Mark paid</button>
-                    )}
+                    <div className="grid grid-cols-2 gap-2">
+                      <Link href={`/students/${s.id}`} className="btn btn-small">Edit</Link>
+                      {s.status === "due" ? (
+                        <button onClick={() => markPaid(s.id)} className="btn btn-small btn-primary">Mark paid</button>
+                      ) : (
+                        <span />
+                      )}
+                    </div>
+                    <Reminder student={s} />
                   </li>
                 );
               })}
             </ul>
           )}
+          <section aria-labelledby="backup" className="card flex flex-col gap-3">
+            <h2 id="backup" className="font-bold">Backup</h2>
+            <p className="hint">Download your data as a spreadsheet file. Do this now and then, and before deleting anything.</p>
+            <a href="/api/export?type=students" download className="btn btn-small">Download students (CSV)</a>
+            <a href="/api/export?type=attendance" download className="btn btn-small">Download attendance (CSV)</a>
+          </section>
         </>
       )}
     </div>

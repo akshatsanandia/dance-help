@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { isFeeDue, classesSincePayment, latestPayment } from "./fees.ts";
+import { isFeeDue, feeStatus, classesInCycle } from "./fees.ts";
 
 test("fee is not due before the cycle is complete", () => {
   assert.equal(isFeeDue(0, 8), false);
@@ -15,31 +15,44 @@ test("fee is due when attended exceeds the cycle", () => {
   assert.equal(isFeeDue(12, 8), true);
 });
 
-test("with no payment, every class counts", () => {
-  assert.equal(classesSincePayment(["2026-12-01T10:00:00Z", "2026-12-03T10:00:00Z"], null), 2);
+test("works for any cycle length, such as 6", () => {
+  assert.equal(isFeeDue(5, 6), false);
+  assert.equal(isFeeDue(6, 6), true);
 });
 
-test("just paid: earlier classes no longer count", () => {
-  const marks = ["2026-12-01T10:00:00Z", "2026-12-03T10:00:00Z", "2026-12-05T10:00:00Z", "2026-12-08T10:00:00Z"];
-  assert.equal(classesSincePayment(marks, "2026-12-08T12:00:00Z"), 0);
-  assert.equal(isFeeDue(classesSincePayment(marks, "2026-12-08T12:00:00Z"), 4), false);
+test("status is soon with exactly one class left", () => {
+  assert.equal(feeStatus(3, 4), "soon");
+  assert.equal(feeStatus(2, 4), "ok");
+  assert.equal(feeStatus(4, 4), "due");
+  assert.equal(feeStatus(9, 4), "due");
 });
 
-test("mid-cycle after a payment", () => {
-  const marks = ["2026-12-01T10:00:00Z", "2026-12-10T10:00:00Z", "2026-12-12T10:00:00Z"];
-  assert.equal(classesSincePayment(marks, "2026-12-05T00:00:00Z"), 2);
+test("a one-class cycle is never 'soon'", () => {
+  assert.equal(feeStatus(0, 1), "ok");
+  assert.equal(feeStatus(1, 1), "due");
 });
 
-test("fee due again once a full cycle follows the last payment", () => {
-  const marks = ["2026-12-06T10:00:00Z", "2026-12-08T10:00:00Z", "2026-12-10T10:00:00Z", "2026-12-12T10:00:00Z"];
-  const n = classesSincePayment(marks, "2026-12-05T00:00:00Z");
+test("opening classes count from day one", () => {
+  assert.equal(classesInCycle(3, [], "2026-12-01T00:00:00Z"), 3);
+});
+
+test("classes marked after the cycle start are added to the opening count", () => {
+  const marks = ["2026-12-02T10:00:00Z", "2026-12-04T10:00:00Z"];
+  assert.equal(classesInCycle(3, marks, "2026-12-01T00:00:00Z"), 5);
+});
+
+test("classes marked before the cycle started do not count", () => {
+  const marks = ["2026-11-20T10:00:00Z", "2026-12-02T10:00:00Z"];
+  assert.equal(classesInCycle(0, marks, "2026-12-01T00:00:00Z"), 1);
+});
+
+test("a correction can lower the count but it never shows below zero", () => {
+  const marks = ["2026-12-02T10:00:00Z"];
+  assert.equal(classesInCycle(-1, marks, "2026-12-01T00:00:00Z"), 0);
+  assert.equal(classesInCycle(-5, marks, "2026-12-01T00:00:00Z"), 0);
+});
+
+test("3 already done plus one new class makes a 4-class cycle due", () => {
+  const n = classesInCycle(3, ["2026-12-05T10:00:00Z"], "2026-12-01T00:00:00Z");
   assert.equal(isFeeDue(n, 4), true);
-});
-
-test("latestPayment picks the newest and handles none", () => {
-  assert.equal(latestPayment([]), null);
-  assert.equal(
-    latestPayment(["2026-11-01T00:00:00Z", "2026-12-01T00:00:00Z", "2026-10-01T00:00:00Z"]),
-    "2026-12-01T00:00:00Z",
-  );
 });

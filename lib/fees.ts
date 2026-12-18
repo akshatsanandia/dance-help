@@ -1,24 +1,32 @@
+export type FeeStatus = "due" | "soon" | "ok";
+
 /** A fee is due once a student has attended at least as many classes as one fee cycle covers. */
 export function isFeeDue(classesAttended: number, classesPerCycle: number): boolean {
   return classesAttended >= classesPerCycle;
 }
 
 /**
- * Classes that count toward the current fee cycle: only those marked after the
- * most recent payment. With no payment yet, every class counts.
- * Timestamps are ISO strings (or anything Date can parse).
+ * "due": the cycle is complete. "soon": exactly one class left (only for cycles
+ * longer than one class). Otherwise "ok".
  */
-export function classesSincePayment(
-  attendanceMarkedAt: string[],
-  lastPaidAt: string | null,
-): number {
-  if (!lastPaidAt) return attendanceMarkedAt.length;
-  const paid = new Date(lastPaidAt).getTime();
-  return attendanceMarkedAt.filter((t) => new Date(t).getTime() > paid).length;
+export function feeStatus(classesAttended: number, classesPerCycle: number): FeeStatus {
+  if (isFeeDue(classesAttended, classesPerCycle)) return "due";
+  if (classesPerCycle > 1 && classesPerCycle - classesAttended === 1) return "soon";
+  return "ok";
 }
 
-/** The newest payment time from a list, or null if there are none. */
-export function latestPayment(paidAt: string[]): string | null {
-  if (paidAt.length === 0) return null;
-  return paidAt.reduce((a, b) => (new Date(a) >= new Date(b) ? a : b));
+/**
+ * Classes counted in the student's current fee cycle: the classes they had
+ * already done when they were added (or when the count was last corrected),
+ * plus every class marked after the cycle started.
+ * Timestamps are ISO strings (or anything Date can parse).
+ */
+export function classesInCycle(
+  openingClasses: number,
+  attendanceMarkedAt: string[],
+  cycleStartedAt: string,
+): number {
+  const start = new Date(cycleStartedAt).getTime();
+  const marked = attendanceMarkedAt.filter((t) => new Date(t).getTime() > start).length;
+  return Math.max(0, openingClasses + marked);
 }
