@@ -14,7 +14,7 @@ export type Student = {
   batchName: string;
   classesPerCycle: number;
   classesAttended: number;
-  lastPaidAt: string | null;
+  status: "due" | "soon" | "ok";
   feeDue: boolean;
 };
 

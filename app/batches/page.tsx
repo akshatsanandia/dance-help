@@ -39,7 +39,10 @@ export default function BatchesPage() {
                 <p className="text-lg font-bold">{b.name}</p>
                 <p className="hint">{b.days.join(", ")} · {b.time} · {b.studentCount} {b.studentCount === 1 ? "student" : "students"}</p>
               </div>
-              <Link href={`/attendance/${b.id}`} className="btn">Take attendance</Link>
+              <div className="grid grid-cols-2 gap-2">
+                <Link href={`/attendance/${b.id}`} className="btn">Take attendance</Link>
+                <Link href={`/batches/${b.id}`} className="btn">Edit</Link>
+              </div>
             </li>
           ))}
         </ul>

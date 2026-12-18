@@ -13,6 +13,8 @@
   --warn-soft: #fbe8dc;
   --ok: #166534;
   --ok-soft: #dcf2e3;
+  --soon: #8a6100;
+  --soon-soft: #fdf1cf;
   --danger: #b42318;
 }
 
@@ -30,6 +32,8 @@
     --warn-soft: #3a2517;
     --ok: #7ddc9b;
     --ok-soft: #14301f;
+    --soon: #f2cc6b;
+    --soon-soft: #3a2f10;
     --danger: #ff8a80;
   }
 }
@@ -102,6 +106,7 @@ body {
     font-weight: 700;
   }
   .chip-warn { background: var(--warn-soft); color: var(--warn); }
+  .chip-soon { background: var(--soon-soft); color: var(--soon); }
   .chip-ok { background: var(--ok-soft); color: var(--ok); }
   .error {
     border-radius: 12px;

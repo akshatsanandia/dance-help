@@ -1,17 +1,7 @@
 import { requireUser } from "@/lib/supabase/server";
 import { fail, serverError } from "@/lib/api-helpers";
-import { classesSincePayment, isFeeDue, latestPayment } from "@/lib/fees";
-
-type Row = {
-  id: string;
-  name: string;
-  phone: string;
-  batch_id: string | null;
-  classes_per_cycle: number;
-  batches: { name: string } | null;
-  payments: { paid_at: string }[];
-  attendance: { created_at: string }[];
-};
+import { parseStudentInput } from "@/lib/validate";
+import { shapeStudent, STUDENT_SELECT, type StudentRow } from "@/lib/server/students";
 
 export async function GET() {
   const auth = await requireUser();
@@ -19,33 +9,11 @@ export async function GET() {
   try {
     const { data, error } = await auth.supabase
       .from("students")
-      .select(
-        "id, name, phone, batch_id, classes_per_cycle, batches(name), payments(paid_at), attendance(created_at)",
-      )
+      .select(STUDENT_SELECT)
       .order("name")
-      .overrideTypes<Row[], { merge: false }>();
+      .overrideTypes<StudentRow[], { merge: false }>();
     if (error) return fail(error.message);
-
-    return Response.json(
-      data.map((s) => {
-        const lastPaidAt = latestPayment(s.payments.map((p) => p.paid_at));
-        const attended = classesSincePayment(
-          s.attendance.map((a) => a.created_at),
-          lastPaidAt,
-        );
-        return {
-          id: s.id,
-          name: s.name,
-          phone: s.phone,
-          batchId: s.batch_id,
-          batchName: s.batches?.name ?? "",
-          classesPerCycle: s.classes_per_cycle,
-          classesAttended: attended,
-          lastPaidAt,
-          feeDue: isFeeDue(attended, s.classes_per_cycle),
-        };
-      }),
-    );
+    return Response.json(data.map(shapeStudent));
   } catch (e) {
     return serverError(e);
   }
@@ -56,21 +24,21 @@ export async function POST(request: Request) {
   if (auth.response) return auth.response;
 
   const body = await request.json().catch(() => null);
-  const name = String(body?.name ?? "").trim();
-  const phone = String(body?.phone ?? "").trim();
-  const classesPerCycle = Number(body?.classesPerCycle);
-  const batchId = body?.batchId ? String(body.batchId) : null;
+  const parsed = parseStudentInput(body);
+  if ("error" in parsed) return fail(parsed.error, 400);
+  const v = parsed.value;
   const feePaid = body?.feePaid === true;
-
-  if (!name || !phone) return fail("Name and phone are required", 400);
-  if (!Number.isInteger(classesPerCycle) || classesPerCycle < 1 || classesPerCycle > 100) {
-    return fail("Classes per cycle must be a whole number from 1 to 100", 400);
-  }
 
   try {
     const { data, error } = await auth.supabase
       .from("students")
-      .insert({ name, phone, batch_id: batchId, classes_per_cycle: classesPerCycle })
+      .insert({
+        name: v.name,
+        phone: v.phone,
+        batch_id: v.batchId,
+        classes_per_cycle: v.classesPerCycle,
+        cycle_opening_classes: v.classesDone,
+      })
       .select("id")
       .single();
     if (error) return fail(error.message);
@@ -78,10 +46,10 @@ export async function POST(request: Request) {
     if (feePaid) {
       const { error: payError } = await auth.supabase
         .from("payments")
-        .insert({ student_id: data.id, classes_covered: classesPerCycle });
+        .insert({ student_id: data.id, classes_covered: v.classesPerCycle });
       if (payError) return fail(`Student saved, but the payment was not: ${payError.message}`);
     }
-    return Response.json({ ok: true }, { status: 201 });
+    return Response.json({ ok: true, id: data.id }, { status: 201 });
   } catch (e) {
     return serverError(e);
   }

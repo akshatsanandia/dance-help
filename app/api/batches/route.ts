@@ -1,7 +1,6 @@
 import { requireUser } from "@/lib/supabase/server";
 import { fail, serverError } from "@/lib/api-helpers";
-
-const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+import { parseBatchInput } from "@/lib/validate";
 
 export async function GET() {
   const auth = await requireUser();
@@ -36,19 +35,11 @@ export async function POST(request: Request) {
   const auth = await requireUser();
   if (auth.response) return auth.response;
 
-  const body = await request.json().catch(() => null);
-  const name = String(body?.name ?? "").trim();
-  const time = String(body?.time ?? "");
-  const days: string[] = Array.isArray(body?.days)
-    ? body.days.filter((d: unknown) => typeof d === "string" && DAYS.includes(d))
-    : [];
-
-  if (!name) return fail("Batch name is required", 400);
-  if (days.length === 0) return fail("Pick at least one day", 400);
-  if (!/^\d{2}:\d{2}$/.test(time)) return fail("Class time is required", 400);
+  const parsed = parseBatchInput(await request.json().catch(() => null));
+  if ("error" in parsed) return fail(parsed.error, 400);
 
   try {
-    const { error } = await auth.supabase.from("batches").insert({ name, days, time });
+    const { error } = await auth.supabase.from("batches").insert(parsed.value);
     if (error) {
       return error.code === "23505"
         ? fail("A batch with that name already exists", 409)

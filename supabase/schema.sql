@@ -1,5 +1,5 @@
 -- Full schema for a FRESH Supabase project. Paste into the SQL Editor and run once.
--- If you already ran the earlier draft, run supabase/migrations/002_auth_and_payments.sql instead.
+-- If you already ran an earlier version, run the files in supabase/migrations/ in order instead (002, then 003).
 
 -- A batch is a recurring class group, e.g. "Evening Salsa" on Mon/Wed at 18:30.
 create table batches (
@@ -16,7 +16,11 @@ create table students (
   phone             text not null,
   batch_id          uuid references batches (id) on delete set null,
   classes_per_cycle integer not null check (classes_per_cycle > 0),  -- 4 = one month, 8 = two months
-  start_date        date not null default current_date
+  start_date        date not null default current_date,
+  -- The current fee cycle. Classes marked after cycle_started_at, plus cycle_opening_classes
+  -- (classes already done when the student was added or the count was corrected), make the counter.
+  cycle_started_at       timestamptz not null default now(),
+  cycle_opening_classes  integer not null default 0
 );
 
 -- One row per student per day they attended.

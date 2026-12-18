@@ -1,8 +1,8 @@
 import { requireUser } from "@/lib/supabase/server";
 import { fail, serverError } from "@/lib/api-helpers";
 
-// "Mark paid": records a payment for one student. The fee counter then starts
-// again from zero, because only classes marked after this moment count.
+// "Mark paid": records the payment and starts a fresh fee cycle, so the counter
+// goes back to 0 and only classes marked from now on count.
 export async function POST(request: Request) {
   const auth = await requireUser();
   if (auth.response) return auth.response;
@@ -23,6 +23,13 @@ export async function POST(request: Request) {
       .from("payments")
       .insert({ student_id: studentId, classes_covered: student.classes_per_cycle });
     if (error) return fail(error.message);
+
+    const { error: cycleError } = await auth.supabase
+      .from("students")
+      .update({ cycle_started_at: new Date().toISOString(), cycle_opening_classes: 0 })
+      .eq("id", studentId);
+    if (cycleError) return fail(`Payment saved, but the counter was not reset: ${cycleError.message}`);
+
     return Response.json({ ok: true }, { status: 201 });
   } catch (e) {
     return serverError(e);

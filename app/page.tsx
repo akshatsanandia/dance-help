@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { api, post } from "@/lib/api";
 import { todayShort } from "@/lib/dates";
+import Reminder from "@/components/Reminder";
 import type { Batch, Student } from "@/lib/types";
 
 type Data = { batches: Batch[]; students: Student[] };
@@ -92,7 +93,8 @@ export default function Home() {
   const todays = batches
     .filter((b) => b.days.includes(today))
     .sort((a, b) => a.time.localeCompare(b.time));
-  const due = students.filter((s) => s.feeDue);
+  const due = students.filter((s) => s.status === "due");
+  const soon = students.filter((s) => s.status === "soon");
 
   return (
     <div className="flex flex-col gap-7">
@@ -129,17 +131,39 @@ export default function Home() {
         ) : (
           <ul className="flex flex-col gap-3">
             {due.map((s) => (
-              <li key={s.id} className="card flex items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="truncate font-bold">{s.name}</p>
-                  <p className="hint">{s.classesAttended} of {s.classesPerCycle} classes{s.batchName && ` · ${s.batchName}`}</p>
+              <li key={s.id} className="card flex flex-col gap-3">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="truncate font-bold">{s.name}</p>
+                    <p className="hint">{s.classesAttended} of {s.classesPerCycle} classes{s.batchName && ` · ${s.batchName}`}</p>
+                  </div>
+                  <button onClick={() => markPaid(s.id)} className="btn btn-small btn-primary shrink-0">Mark paid</button>
                 </div>
-                <button onClick={() => markPaid(s.id)} className="btn btn-small btn-primary shrink-0">Mark paid</button>
+                <Reminder student={s} />
               </li>
             ))}
           </ul>
         )}
       </section>
+
+      {soon.length > 0 && (
+        <section aria-labelledby="soon">
+          <h2 id="soon" className="mb-3 text-xl font-bold">
+            Due soon <span className="chip chip-soon align-middle">{soon.length}</span>
+          </h2>
+          <ul className="flex flex-col gap-3">
+            {soon.map((s) => (
+              <li key={s.id} className="card flex flex-col gap-3">
+                <div>
+                  <p className="truncate font-bold">{s.name}</p>
+                  <p className="hint">{s.classesAttended} of {s.classesPerCycle} classes · 1 class left{s.batchName && ` · ${s.batchName}`}</p>
+                </div>
+                <Reminder student={s} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <section aria-label="Quick actions" className="grid grid-cols-2 gap-3">
         <Link href="/students/new" className="btn">+ Student</Link>
