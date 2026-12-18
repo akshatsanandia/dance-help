@@ -20,7 +20,7 @@ const TABS = [
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  if (pathname === "/login" || pathname === "/auth/confirm") return <>{children}</>;
+  if (pathname === "/login" || pathname.startsWith("/auth/")) return <>{children}</>;
 
   async function signOut() {
     await post("/api/auth/logout", {}).catch(() => {});
