@@ -1,110 +1,106 @@
 "use client";
 
-import { useState } from "react";
-import { isFeeDue } from "@/lib/fees";
-
-type Student = {
-  id: number;
-  name: string;
-  phone: string;
-  batch: string;
-  classesPerCycle: number;
-  classesAttended: number;
-};
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import { api, post } from "@/lib/api";
+import type { Student } from "@/lib/types";
 
 export default function StudentsPage() {
-  // In-memory only: this array lives in the browser tab's JavaScript memory.
-  const [students, setStudents] = useState<Student[]>([]);
-  const [nextId, setNextId] = useState(1);
+  const [students, setStudents] = useState<Student[] | null>(null);
+  const [error, setError] = useState("");
+  const [query, setQuery] = useState("");
+  const [onlyDue, setOnlyDue] = useState(false);
 
-  function addStudent(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const form = e.currentTarget;
-    const data = new FormData(form);
-    setStudents([
-      ...students,
-      {
-        id: nextId,
-        name: String(data.get("name")).trim(),
-        phone: String(data.get("phone")).trim(),
-        batch: String(data.get("batch")).trim(),
-        classesPerCycle: Number(data.get("classesPerCycle")),
-        classesAttended: 0,
-      },
-    ]);
-    setNextId(nextId + 1);
-    form.reset();
+  useEffect(() => {
+    api<Student[]>("/api/students").then(setStudents).catch((e) => setError(e.message));
+  }, []);
+
+  async function markPaid(id: string) {
+    setError("");
+    try {
+      await post("/api/payments", { studentId: id });
+      setStudents(await api<Student[]>("/api/students"));
+    } catch (e) {
+      setError((e as Error).message);
+    }
   }
 
-  function markAttended(id: number) {
-    setStudents(
-      students.map((s) =>
-        s.id === id ? { ...s, classesAttended: s.classesAttended + 1 } : s,
-      ),
-    );
-  }
-
-  const input = "w-full rounded-lg border border-zinc-400 bg-transparent px-4 py-3 text-base";
+  const shown = (students ?? []).filter(
+    (s) =>
+      (!onlyDue || s.feeDue) &&
+      (s.name.toLowerCase().includes(query.toLowerCase()) || s.phone.includes(query)),
+  );
 
   return (
-    <main className="mx-auto w-full max-w-3xl p-4">
-      <h1 className="mb-6 text-3xl font-semibold">Students</h1>
+    <div className="flex flex-col gap-5">
+      <div className="flex items-center justify-between gap-3">
+        <h1 className="text-2xl font-bold">Students</h1>
+        <Link href="/students/new" className="btn btn-small btn-primary">+ Add student</Link>
+      </div>
 
-      <form onSubmit={addStudent} className="mb-8 flex flex-col gap-3">
-        <input name="name" placeholder="Name" required className={input} />
-        <input name="phone" placeholder="Phone" required className={input} />
-        <input name="batch" placeholder="Batch" required className={input} />
-        <input
-          name="classesPerCycle"
-          type="number"
-          min={1}
-          placeholder="Classes per fee cycle"
-          required
-          className={input}
-        />
-        <button className="rounded-lg bg-foreground px-4 py-4 text-lg font-semibold text-background">
-          Add student
-        </button>
-      </form>
+      {error && <p role="alert" className="error">{error}</p>}
+      {!students && !error && <p className="hint">Loading…</p>}
 
-      {students.length === 0 ? (
-        <p className="text-zinc-500">No students yet.</p>
-      ) : (
-        <div className="overflow-x-auto">
-        <table className="w-full min-w-[32rem] text-left">
-          <thead>
-            <tr>
-              <th>Name</th>
-              <th>Phone</th>
-              <th>Batch</th>
-              <th>Attended</th>
-              <th>Fee</th>
-              <th />
-            </tr>
-          </thead>
-          <tbody>
-            {students.map((s) => (
-              <tr key={s.id} className="border-t border-zinc-300">
-                <td className="py-2">{s.name}</td>
-                <td>{s.phone}</td>
-                <td>{s.batch}</td>
-                <td>
-                  {s.classesAttended}/{s.classesPerCycle}
-                </td>
-                <td>
-                  {isFeeDue(s.classesAttended, s.classesPerCycle) ? "Fee due" : "OK"}
-                </td>
-                <td>
-                  <button onClick={() => markAttended(s.id)} className="min-h-11 whitespace-nowrap px-2 underline">
-                    +1 class
-                  </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      {students && students.length === 0 && (
+        <div className="card flex flex-col gap-3">
+          <p className="font-bold">No students yet</p>
+          <p className="hint">Add a student with their phone number, batch and fee plan. Attendance and fees show up here.</p>
+          <Link href="/students/new" className="btn btn-primary">Add your first student</Link>
         </div>
       )}
-    </main>
+
+      {students && students.length > 0 && (
+        <>
+          <div className="flex flex-col gap-3">
+            <label htmlFor="q" className="sr-only">Search students</label>
+            <input id="q" type="search" value={query} onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search by name or phone" className="field" />
+            <div className="flex gap-2">
+              <button aria-pressed={!onlyDue} onClick={() => setOnlyDue(false)}
+                className={`btn btn-small flex-1 ${!onlyDue ? "btn-primary" : ""}`}>All</button>
+              <button aria-pressed={onlyDue} onClick={() => setOnlyDue(true)}
+                className={`btn btn-small flex-1 ${onlyDue ? "btn-primary" : ""}`}>Fee due</button>
+            </div>
+          </div>
+
+          {shown.length === 0 ? (
+            <p className="hint">No students match.</p>
+          ) : (
+            <ul className="flex flex-col gap-3">
+              {shown.map((s) => {
+                const pct = Math.min(100, Math.round((s.classesAttended / s.classesPerCycle) * 100));
+                return (
+                  <li key={s.id} className="card flex flex-col gap-3">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="truncate text-lg font-bold">{s.name}</p>
+                        <p className="hint">
+                          <a href={`tel:${s.phone}`} className="underline">{s.phone}</a>
+                          {s.batchName && ` · ${s.batchName}`}
+                        </p>
+                      </div>
+                      <span className={`chip shrink-0 ${s.feeDue ? "chip-warn" : "chip-ok"}`}>
+                        {s.feeDue ? "Fee due" : "Paid up"}
+                      </span>
+                    </div>
+                    <div>
+                      <div className="mb-1 flex justify-between text-sm font-semibold">
+                        <span>{s.classesAttended} of {s.classesPerCycle} classes</span>
+                      </div>
+                      <div className="h-2 overflow-hidden rounded-full bg-[var(--line)]" role="presentation">
+                        <div className="h-full rounded-full" style={{ width: `${pct}%`, background: s.feeDue ? "var(--warn)" : "var(--accent)" }} />
+                      </div>
+                    </div>
+                    {s.feeDue && (
+                      <button onClick={() => markPaid(s.id)} className="btn btn-primary">Mark paid</button>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </>
+      )}
+    </div>
   );
 }
