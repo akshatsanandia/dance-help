@@ -1,8 +1,37 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #f5f7f9;
+  --foreground: #17212b;
+  --card: #ffffff;
+  --line: #dde3ea;
+  --muted: #5b6875;
+  --accent: #0f766e;
+  --accent-fg: #ffffff;
+  --accent-soft: #d9f0ec;
+  --warn: #9a4310;
+  --warn-soft: #fbe8dc;
+  --ok: #166534;
+  --ok-soft: #dcf2e3;
+  --danger: #b42318;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #0f161d;
+    --foreground: #e8eef3;
+    --card: #17212b;
+    --line: #2c3a47;
+    --muted: #9fb0bf;
+    --accent: #2dd4bf;
+    --accent-fg: #06201d;
+    --accent-soft: #123a38;
+    --warn: #f2a272;
+    --warn-soft: #3a2517;
+    --ok: #7ddc9b;
+    --ok-soft: #14301f;
+    --danger: #ff8a80;
+  }
 }
 
 @theme inline {
@@ -12,15 +41,73 @@
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  /* Keeps focused fields and buttons from hiding behind the fixed bottom tab bar. */
+  scroll-padding-bottom: 6rem;
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-sans), system-ui, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+}
+
+@layer components {
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 16px;
+  }
+  .btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 52px;
+    padding: 0 20px;
+    border-radius: 12px;
+    border: 1px solid var(--line);
+    background: var(--card);
+    color: var(--foreground);
+    font-size: 1.05rem;
+    font-weight: 600;
+    text-align: center;
+  }
+  .btn:disabled { opacity: 0.5; }
+  .btn-primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--accent-fg);
+  }
+  .btn-small { min-height: 44px; padding: 0 16px; font-size: 0.95rem; }
+  .field {
+    width: 100%;
+    min-height: 52px;
+    padding: 0 14px;
+    border-radius: 12px;
+    border: 1px solid var(--line);
+    background: var(--card);
+    color: var(--foreground);
+    font-size: 1rem;
+  }
+  .label { display: block; margin-bottom: 6px; font-weight: 600; font-size: 0.95rem; }
+  .hint { color: var(--muted); font-size: 0.9rem; }
+  .chip {
+    display: inline-block;
+    padding: 2px 10px;
+    border-radius: 999px;
+    font-size: 0.8rem;
+    font-weight: 700;
+  }
+  .chip-warn { background: var(--warn-soft); color: var(--warn); }
+  .chip-ok { background: var(--ok-soft); color: var(--ok); }
+  .error {
+    border-radius: 12px;
+    padding: 12px 14px;
+    background: var(--warn-soft);
+    color: var(--warn);
+    font-weight: 600;
+  }
 }
